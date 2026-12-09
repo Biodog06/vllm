@@ -657,6 +657,11 @@ def _create_backend_impl(
         kv_cache_spec=kv_cache_spec,
         attn_backend=backend_cfg["backend_class"],
     )
+    layer.q_lora_rank = None
+    layer.kv_lora_rank = mla_dims["kv_lora_rank"]
+    layer.qk_nope_head_dim = mla_dims["qk_nope_head_dim"]
+    layer.qk_rope_head_dim = mla_dims["qk_rope_head_dim"]
+    layer.v_head_dim = mla_dims["v_head_dim"]
 
     # Attach a prefill backend (MLAAttention does this in __init__; the backend
     # reads layer.prefill_backend from static_forward_context).
