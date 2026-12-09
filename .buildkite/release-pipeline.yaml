@@ -20,6 +20,7 @@ steps:
 
   - group: "Build CUDA 13.0 Python wheels"
     key: "build-wheels"
+    if: "false"
     steps:
       - label: "Build wheel - aarch64 - CUDA 13.0"
         depends_on: ~
@@ -146,6 +147,7 @@ steps:
 
   - label: "Publish and stage XPU Triton shim"
     key: publish-xpu-triton-shim
+    if: "false"
     depends_on: ~
     agents:
       queue: cpu_queue_release
@@ -156,7 +158,7 @@ steps:
     key: generate-wheel-indices
     depends_on: "build-wheels"
     allow_dependency_failure: true
-    if: build.env("NIGHTLY") != "1"
+    if: "false"
     agents:
       queue: cpu_queue_release
     commands:
@@ -164,6 +166,7 @@ steps:
 
   - label: "Regenerate indices with additional wheels"
     key: generate-additional-wheel-indices
+    if: "false"
     depends_on:
       - build-wheels
       - build-additional-wheels
@@ -369,6 +372,7 @@ steps:
       - label: ":docker: Build release image - x86_64 - XPU"
         depends_on: ~
         id: build-xpu-release-image
+        if: "false"
         agents:
           queue: cpu_queue_release
         commands:
@@ -490,6 +494,7 @@ steps:
           - "docker manifest push public.ecr.aws/q9t5s3a7/vllm-release-repo:$BUILDKITE_COMMIT-cu135-efa"
           - 'bash .buildkite/scripts/annotate-build-artifact.sh "Manifest: Rubin CUDA 13.5 - EFA" "public.ecr.aws/q9t5s3a7/vllm-release-repo:$BUILDKITE_COMMIT-cu135-efa" release-manifests'
       - label: "Create manifest - XPU"
+        if: "false"
         depends_on:
           - build-xpu-release-image
         id: create-manifest-xpu
@@ -626,6 +631,7 @@ steps:
 
   - group: ":rocm: ROCm 10.1"
     key: build-rocm101
+    if: "false"
     depends_on: ~
     steps:
       - label: ":rocm: Ensure ROCm 10.1 release stack + runtime"
@@ -715,21 +721,8 @@ steps:
     key: block-publish-release-images
     depends_on:
       - create-multi-arch-manifest
-      - create-manifest-xpu
-      - build-rocm101-release-image
+      - create-multi-arch-manifest-efa
       - input-release-version
-      # Wait for CPU builds if their block steps were unblocked, so publish
-      # doesn't race the in-progress CPU build. allow_failure lets publish
-      # proceed when the operator legitimately leaves the CPU block steps
-      # unblocked or the CPU build fails.
-      - step: build-cpu-release-image-x86
-        allow_failure: true
-      - step: build-cpu-release-image-arm64
-        allow_failure: true
-      # Wait for the EFA images, but don't let an EFA failure block publishing
-      # the others; the cuda-13-0-efa publish job fails on a partial build.
-      - step: create-multi-arch-manifest-efa
-        allow_failure: true
 
   - label: "Publish {{matrix}} release images to DockerHub"
     depends_on:
@@ -741,11 +734,7 @@ steps:
       - "bash .buildkite/scripts/publish-release-images.sh {{matrix}}"
     matrix:
       - "cuda-13-0"
-      # AWS EFA variant; skipped if no EFA image was built, fails on a partial build.
       - "cuda-13-0-efa"
-      - "rocm"
-      - "xpu"
-      - "cpu"
     secrets:
       RELEASE_DOCKERHUB_TOKEN: VLLM_DOCKERHUB_TOKEN
     plugins:
